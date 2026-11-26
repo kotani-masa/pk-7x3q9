@@ -21,7 +21,7 @@
 | `ai/` | 対戦中に読み込むAI。詳しくは `ai/README.md` |
 | `debug/` | 対戦の記録機能とソース指紋 |
 | `docs/` | 変更履歴、開発・検証の手引き、AIの設計資料。索引は `docs/README.md` |
-| `sim/` | 開発用の自動対戦・テスト・調整ツール。CPU戦だけなら不要。詳しくは `sim/README.md` |
+| `sim/` | 開発用の自動対戦・テストツール。CPU戦だけなら不要。詳しくは `sim/README.md` |
 
 ## AIを検証する
 
@@ -32,5 +32,5 @@ node sim/run.js test
 node sim/run.js help
 ```
 
-使い方の詳細、相互強化の進め方、対戦記録の再現は `docs/DEVELOPMENT.md` にまとめています。
+使い方の詳細と対戦記録の再現は `docs/DEVELOPMENT.md` にまとめています。
 CPU対戦の記録は、バトルログの「解析用ログを保存」から取得できます（次の試合を始めると前の記録は消えます）。
