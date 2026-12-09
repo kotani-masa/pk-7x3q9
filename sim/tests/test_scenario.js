@@ -77,7 +77,7 @@ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('<script sr
   fs.writeFileSync(path.join(tmp,'b.ndjson'),await SC.exportNdjson(scn2.id));
   const run=args=>cp.spawnSync(process.execPath,[path.join(root,'sim/tools/scenario_report.js'),...args],{encoding:'utf8'});
   const one=run([path.join(tmp,'a.ndjson')]),many=run([tmp]);
-  assert.equal(one.status,0,one.stderr);assert(one.stdout.includes('到達した状態')&&one.stdout.includes('テスト局面'));
+  assert.equal(one.status,0,one.stderr);assert(one.stdout.includes('到達状態')&&one.stdout.includes('テスト局面'));
   assert.equal(many.status,0,many.stderr);assert(many.stdout.includes('2局面 / 6試行')&&many.stdout.includes('局面一覧')&&many.stdout.includes('手札にあったカード別の使用率'),many.stdout.slice(0,300));
   // 4) 局面ファイルの読み込み
   const imp=await SC.importScenarioText(JSON.stringify(scn));assert.equal(imp.id,scn.id);
