@@ -80,8 +80,8 @@ class Sim {
       addEventListener() { }, RTCPeerConnection: function () { }, requestAnimationFrame: (f) => setImmediate(f),
     });
     ctx.window = ctx; vm.runInContext('Math', ctx).random = rng;
-    ctx.__aiHost = (m, id, j) => ai.__dispatch(m, id, j);
-    vm.runInContext(`window.__bridge=${ai ? `{__marshal:true,
+    ctx.__aiHost = cfg.host || ((m, id, j) => ai.__dispatch(m, id, j));   // cfg.host：AIを外部に置くときの同期ホスト（sim/cli/serve.js）
+    vm.runInContext(`window.__bridge=${ai || cfg.host ? `{__marshal:true,
       detect:cards=>JSON.parse(__aiHost('detect',-1,JSON.stringify(cards))),ref:t=>JSON.parse(__aiHost('ref',-1,JSON.stringify(t))),
       create:(name,opts)=>{const id=JSON.parse(__aiHost('create',-1,JSON.stringify({name,opts})));const call=(m,...a)=>JSON.parse(__aiHost(m,id,JSON.stringify(a)));
         return {setup:v=>call('setup',v),bench:v=>call('bench',v),decide:v=>call('decide',v),pk:(v,q)=>call('pk',v,q),ask:(v,q)=>call('ask',v,q),attach:(v,q)=>call('attach',v,q),menu:(v,q)=>call('menu',v,q),order:v=>call('order',v),result:(a,ok,e)=>call('result',a,ok,e),features:v=>call('features',v),value:v=>call('value',v),candidates:(v,K)=>call('candidates',v,K),commit:a=>call('commit',a),explain:()=>call('explain'),hasValue:()=>call('hasValue')}}}` : 'undefined'};`, ctx);

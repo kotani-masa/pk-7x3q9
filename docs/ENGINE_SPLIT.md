@@ -23,3 +23,11 @@
 4. 既存テスト（`node sim/run.js test`、記録の再現）を、各段階で変えずに通す。
 
 Pythonでの再実装は、1〜3の質問・答え形式とカードデータ形式が固まってから検討する。
+
+## 進捗
+
+- 2026-12-09 方針1（外部エージェント接続口）：`node sim/run.js serve`（`sim/cli/serve.js`）を追加。標準入出力のJSON行でエンジンを動かし、`create` / `decide` / `setup` / `pk` / `ask` / `attach` / `menu` / `order` の質問を外へ出して答えを受ける。`sim/lib/headless.js` は `cfg.host` を渡せるようにしただけ（既存の動きは変えていない）。
+- 外部エージェントの最小例：`python3 sim/clients/agent_demo.py zoroark dragapult 7`。Python側は標準ライブラリだけで動く。
+- 判断のときに渡す `view` には、今できることの一覧 `lg`（出せるたね・つけられるエネルギーと場所・進化・特性・ワザの使用可否 `atk[].ok`・にげる）が入っている。行動は `play` / `ab` / `hab` / `retreat` / `attack` / `end`。
+- 未対応：片方だけ外部、もう片方を内蔵AI（`ai/*.js`）にする組み合わせ。`opts` の `legacy` 指定との組み合わせ。
+- 次：方針2（選択の窓口を1つに集約）。
