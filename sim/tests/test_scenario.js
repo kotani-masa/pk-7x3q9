@@ -37,8 +37,20 @@ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('<script sr
     assert.equal(await ev('P[%d].dko'.replace('%d',o)),snap.P[o].dko,'deck-out flag untouched');
   }
   assert.equal(orders[0],orders[1],'same seed → same order');assert.notEqual(orders[0],orders[2]);assert.notEqual(orders[2],orders[3]);
+  // 1b) 手札の入れ替え：枚数と全体のカード集合は保存され、盤面・相手側は固定のまま
+  for(const [hm,expectK] of [[{mode:'swap',k:2},2],[{mode:'swap',k:0},0],[{mode:'all'},snap.P[o].hand.length]]){
+    SC.restore(scn);const info=SC.resample(scn.resample,7,hm);
+    const st=JSON.parse(await ev('JSON.stringify(P)')),u=x=>x.map(c=>c.u);
+    assert.equal(st[o].hand.length,snap.P[o].hand.length);assert.equal(st[o].deck.length,snap.P[o].deck.length);assert.equal(st[o].side.length,snap.P[o].side.length);
+    assert.equal(u(st[o].hand).filter((x,i)=>x!==snap.P[o].hand[i].u).length,expectK,'hand cards replaced: '+hm.mode+expectK);
+    assert.deepEqual([...u(st[o].hand),...u(st[o].deck),...u(st[o].side)].sort(),[...u(snap.P[o].hand),...u(snap.P[o].deck),...u(snap.P[o].side)].sort(),'all unseen+hand cards preserved');
+    assert.equal(JSON.stringify(st[o].piles),JSON.stringify(snap.P[o].piles));assert.equal(JSON.stringify(st[1-o]),JSON.stringify(snap.P[1-o]));
+    assert.equal(info[o].hand?info[o].hand.in.length:0,expectK);
+  }
+  SC.restore(scn);SC.resample(scn.resample,7,{mode:'swap',k:2});const h7=await ev('JSON.stringify(P[%d].hand.map(c=>c.u))'.replace('%d',o));
+  SC.restore(scn);SC.resample(scn.resample,7,{mode:'swap',k:2});assert.equal(await ev('JSON.stringify(P[%d].hand.map(c=>c.u))'.replace('%d',o)),h7,'swap is reproducible from seed');
   // 2) ターン終了で試行が終わる（ターンは進めない）。保存・次の試行・書き出し
-  const N=3;await SC.startRun(scn,N);const seeds=[],sides=new Set();
+  const N=3;await SC.startRun(scn,N,{mode:'swap',k:1});const seeds=[],sides=new Set(),hands=new Set();
   for(let i=0;i<N;i++){
     const T=SC.S.trial;assert(T&&!T.done);seeds.push(T.seed);
     await ev('act(()=>{const q=me();q.trash.push(q.hand.pop())})');          // 人間の操作の代わり
@@ -46,16 +58,16 @@ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('<script sr
     assert.equal(await ev('G.turn'),turn0,'the turn must not advance after the trial ends');
     const rec=SC.S.last;assert.equal(rec.idx,i);assert.equal(rec.endReason,'end-turn');assert(rec.steps.length>=2);assert.equal(rec.steps[0].label,'start');
     assert.equal(rec.final.me.handN,snap.P[o].hand.length-1);assert.equal(rec.final.me.trash.length,snap.P[o].trash.length+1);
-    sides.add(rec.hidden[o].side.join());
+    sides.add(rec.hidden[o].side.join());hands.add(JSON.stringify(rec.steps[0].me.hand));assert.equal(rec.handMode.mode,'swap');
     const more=SC.nextTrial();assert.equal(!!more,i<N-1);
   }
-  assert.equal(new Set(seeds).size,N);assert.equal(sides.size,N,'prizes differ between trials');
+  assert(hands.size>1,'hands vary between trials in swap mode');assert.equal(new Set(seeds).size,N);assert.equal(sides.size,N,'prizes differ between trials');
   assert.equal(await SC.Store.count(scn.id),N);
   const lines=(await SC.exportNdjson(scn.id)).trim().split('\n').map(l=>JSON.parse(l));
   assert.deepEqual(lines.map(l=>l.type),['header','scenario','trial','trial','trial']);
   assert.equal(lines[0].format,'pokeca-scenario-log');assert.deepEqual(lines.slice(2).map(t=>t.idx),[0,1,2]);
   // 3) 同じ seed の試行は、保存した局面から再現できる（山札・サイドの並び）
-  SC.restore(scn);SC.resample(scn.resample,lines[2].seed);
+  SC.restore(scn);SC.resample(scn.resample,lines[2].seed,lines[2].handMode);
   assert.equal(JSON.stringify(JSON.parse(await ev('JSON.stringify(P)'))[o].side.map(c=>c.u)),JSON.stringify(lines[2].hidden[o].side),'trial is reproducible from seed');
   // 4) 局面ファイルの読み込み
   const imp=await SC.importScenarioText(JSON.stringify(scn));assert.equal(imp.id,scn.id);

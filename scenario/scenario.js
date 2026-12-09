@@ -113,15 +113,29 @@
     };
   }
   /* 山札とサイドなど（見えていないゾーン）を seed に従って並べ替える。同じ seed なら同じ並びになる */
-  function resample(spec, seed) {
-    const rng = mulberry32(seed), out = {};
+  /* handMode: {mode:'fixed'}（手札はそのまま）／{mode:'swap',k}（手札をk枚だけ、見えていないカードと入れ替える）／{mode:'all'}（手札も含めて配り直す。盤面は固定のまま）
+     見えていないカード＝手札を入れ替える場合は手札・山札・サイドの合計。どの場合も合計の枚数とカードの集合は変わらない */
+  function resample(spec, seed, handMode) {
+    const rng = mulberry32(seed), out = {}, hm = handMode || { mode: 'fixed' };
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     for (const { p, zones } of spec) {
       const q = P[p], sizes = zones.map(z => q[z].length), pool = [];
-      zones.forEach(z => pool.push(...q[z]));
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      let o = 0; zones.forEach((z, k) => { q[z] = pool.slice(o, o + sizes[k]); o += sizes[k]; });
+      let handInfo = null;
+      if (hm.mode !== 'fixed' && zones.includes('deck') && zones.includes('side')) {
+        const n = q.hand.length, k = hm.mode === 'all' ? n : Math.max(0, Math.min(n, hm.k | 0));
+        const idx = shuffle([...Array(n).keys()]).slice(0, k).sort((a, b) => a - b), outCards = idx.map(i => q.hand[i]);
+        zones.forEach(z => pool.push(...q[z])); pool.push(...outCards);
+        shuffle(pool);
+        const inCards = pool.splice(0, k); idx.forEach((hi, j) => { q.hand[hi] = inCards[j]; });
+        handInfo = { out: outCards.map(c => c.name), in: inCards.map(c => c.name) };
+        q.deck = pool.slice(0, sizes[zones.indexOf('deck')]); q.side = pool.slice(sizes[zones.indexOf('deck')]);
+      } else {
+        zones.forEach(z => pool.push(...q[z])); shuffle(pool);
+        let o = 0; zones.forEach((z, k) => { q[z] = pool.slice(o, o + sizes[k]); o += sizes[k]; });
+      }
       if (zones.includes('deck')) { try { if (LS.dko) LS.dko[p] = q.deck.map(c => c.u); } catch (_) { } }   // 山札の並びの記録（シャッフル演出の判定用）。q.dko は「山札切れ」フラグなので触らない
       out[p] = { side: q.side.map(c => c.u), deckTop: q.deck.slice(0, 8).map(c => c.u) };
+      if (handInfo) out[p].hand = handInfo;
     }
     return out;
   }
@@ -152,7 +166,7 @@
   function beginTrial(idx, seed) {
     const scn = S.scn;
     restore(scn);
-    const hidden = resample(scn.resample, seed);
+    const hidden = resample(scn.resample, seed, S.run.handMode);
     const T = S.trial = {
       idx, seed, owner: scn.snapshot.cur, t0: Date.now(), startedAt: new Date().toISOString(), steps: [], logN: 0, lastKey: '', hidden,
       redos: S.redos || 0, done: false,
@@ -163,11 +177,11 @@
     return T;
   }
   function seedOf(idx) { return mixSeed(S.run.baseSeed, idx); }
-  async function startRun(scn, N) {
+  async function startRun(scn, N, handMode) {
     if (S.trial && !S.trial.done) throw new Error('試行の途中です');
     S.scn = scn; S.N = N > 0 ? N : 200;
     const prev = await Store.count(scn.id);
-    S.run = { id: 'run-' + Date.now().toString(36), baseSeed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, startedAt: new Date().toISOString() };
+    S.run = { id: 'run-' + Date.now().toString(36), baseSeed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, startedAt: new Date().toISOString(), handMode: handMode || { mode: 'fixed' } };
     S.idx = prev; S.target = prev + S.N; S.saved = 0; S.redos = 0;
     return beginTrial(S.idx, seedOf(S.idx));
   }
@@ -175,7 +189,7 @@
     const sm = summary(T.owner, true);
     return {
       type: 'trial', scenario: S.scn.id, scenarioHash: S.scn.hash, run: S.run.id, idx: T.idx, seed: T.seed, owner: T.owner,
-      startedAt: T.startedAt, durationMs: Date.now() - T.t0, endReason: reason, redos: T.redos,
+      handMode: S.run.handMode, startedAt: T.startedAt, durationMs: Date.now() - T.t0, endReason: reason, redos: T.redos,
       hidden: T.hidden, steps: T.steps, tags: [], rating: null, note: '',
       final: { ...sm, full: { P: cloneLite(P).map(p => { delete p.cards; return p; }), G: cloneLite(G) } },
     };
@@ -252,6 +266,7 @@
 #scnPanel.on,#scnDone.on{display:flex}
 .scnBox{background:#fff;color:#1b1f27;border-radius:14px;padding:16px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .scnBox h3{margin:0 0 8px;font-size:16px}.scnBox h4{margin:14px 0 6px;font-size:13px;color:#555}.scnBox small{color:#666}
+.scnBox select{border:1px solid #bbb;border-radius:8px;padding:6px 8px;font-size:14px;min-height:32px}
 .scnBox input[type=text],.scnBox input[type=number]{border:1px solid #bbb;border-radius:8px;padding:6px 8px;font-size:14px;box-sizing:border-box}
 .scnBox button{border:0;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;background:#e8ebf0;color:#1b1f27}
 .scnBox button.pri{background:#2563eb;color:#fff}.scnBox button.dng{background:#fee2e2;color:#991b1b}.scnBox button:disabled{opacity:.45;cursor:default}
@@ -313,10 +328,11 @@ ${pers ? '' : '<div class="scnErr">このブラウザでは保存領域が使え
 <div class="scnRow"><input type="text" id="scnName" placeholder="名前（例：後攻T1 ルカリオ手札A）" style="flex:1;min-width:180px"><button class="pri" id="scnCap" ${why ? 'disabled' : ''}>固定する</button></div>
 <div class="scnRow"><input type="text" id="scnTagsIn" placeholder="「やろうとしたこと」の候補（任意・読点または , 区切り）" style="flex:1"></div>
 <div class="scnErr" id="scnCapErr">${esc(why || '')}</div>
-<small>固定されるのは、手札・盤面・相手側のすべて。試行のたびに入れ替わるのは、手番側の山札の順番とサイドの中身だけです。</small>
+<small>固定されるのは、盤面と相手側のすべて。手札は「固定」「一部入れ替え」「全部配り直し」から選べます。試行のたびに、山札の順番とサイドの中身は入れ替わります。</small>
 <h4>保存した局面</h4>
 ${list.length ? list.map(s => `<div class="scnItem" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><br><small>${esc(s.label || '')} ・ 手札${s.info ? s.info.handN : '?'}枚 ・ 記録済み ${counts[s.id]}回</small>
-<div class="scnRow"><input type="number" class="scnN" value="200" min="1" max="2000" style="width:80px">回 <button class="pri scnGo">開始</button><button class="scnDl">記録を書き出す</button><button class="scnEx">局面ファイル</button><button class="dng scnDel">削除</button></div></div>`).join('') : '<small>まだありません。</small>'}
+<div class="scnRow"><input type="number" class="scnN" value="200" min="1" max="2000" style="width:80px">回 <select class="scnHM" title="手札の扱い"><option value="fixed">手札は固定</option><option value="swap1">手札を1枚入れ替え</option><option value="swap2">手札を2枚入れ替え</option><option value="swap3">手札を3枚入れ替え</option><option value="all">手札も全部配り直す</option></select></div>
+<div class="scnRow"><button class="pri scnGo">開始</button><button class="scnDl">記録を書き出す</button><button class="scnEx">局面ファイル</button><button class="dng scnDel">削除</button></div></div>`).join('') : '<small>まだありません。</small>'}
 <h4>局面ファイルを読み込む</h4><input type="file" id="scnImp" accept=".json,.ndjson">
 <div class="scnErr" id="scnErr"></div></div>`;
     el.className = 'on';
@@ -331,7 +347,11 @@ ${list.length ? list.map(s => `<div class="scnItem" data-id="${esc(s.id)}"><b>${
     el.querySelectorAll('.scnItem').forEach(it => {
       const id = it.dataset.id;
       it.querySelector('.scnGo').onclick = async () => {
-        try { const scn = await Store.getScenario(id), n = +it.querySelector('.scnN').value || 200; el.className = ''; await startRun(scn, n); } catch (e) { err(e.message); el.className = 'on'; }
+        try {
+          const scn = await Store.getScenario(id), n = +it.querySelector('.scnN').value || 200, v = it.querySelector('.scnHM').value;
+          const hm = v === 'fixed' ? { mode: 'fixed' } : v === 'all' ? { mode: 'all' } : { mode: 'swap', k: +v.slice(4) };
+          el.className = ''; await startRun(scn, n, hm);
+        } catch (e) { err(e.message); el.className = 'on'; }
       };
       it.querySelector('.scnDl').onclick = async () => { try { await download(id); } catch (e) { err(e.message); } };
       it.querySelector('.scnEx').onclick = async () => { const s = await Store.getScenario(id); save(JSON.stringify(s), fileSafe(s.name) + '.scenario.json', 'application/json'); };
