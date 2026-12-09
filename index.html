@@ -2336,7 +2336,7 @@ mon('ソルロック',{hp:110,type:'闘',rc:1,weak:'草',
  at:[{n:'コスモビーム',dt:'70',cost:['闘'],
   run:async x=>{if(!BN.some(k=>x.p.piles[k].length&&nk(lastOf(x.p.piles[k]).name)==='ルナトーン')){x.msg.push('自分のベンチに「ルナトーン」がいないため、このワザは失敗');return}hit(x,'battle',70,{nw:1,nr:1})}}]});
 mon('ルナトーン',{hp:110,type:'闘',rc:1,weak:'草',
- ab:{n:'ルナサイクル',key:'ルナサイクル',onBench:1,
+ ab:{n:'ルナサイクル',key:'ルナサイクル',
   ok:x=>!OWN(x.p).some(k=>nk(lastOf(x.p.piles[k]).name)==='ソルロック')?'自分の場に「ソルロック」がいません':!x.p.hand.some(offE('闘'))?'手札に「基本闘エネルギー」がありません':null,
   run:async x=>{const p=x.p,s=await pk('ルナサイクル：トラッシュする手札の「基本闘エネルギー」を1枚選ぶ',p.hand.filter(offE('闘')),1);if(!s||!s.length)return false;
    act(()=>{mv(s[0].u,'trash');STG.commit=1});log('ルナサイクル：手札の基本闘エネルギーを1枚トラッシュ');let n=0;for(let i=0;i<3&&p.deck.length;i++){draw1(p);n++}log(`ルナサイクル：山札を${n}枚引いた`)}},
