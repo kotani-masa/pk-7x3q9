@@ -68,8 +68,9 @@ class Sim {
       else{const c=window.__hold[id];r=c[m]?c[m].apply(c,a):null}return JSON.stringify(r===undefined?null:r)}`, ctx);
     return ctx;
   }
-  /* 1試合。cfg: {decks:[d0,d1], opt:[{...},{...}], seed, maxTurn, log} */
-  async play(cfg) {
+  /* エンジンだけを起動したコンテキストを返す（固定局面ツール等が、対戦を回さず盤面を直接操作するため）。
+     cfg.extraScripts: エンジンの後に同じコンテキストで実行する追加スクリプト（ブラウザで index.html の後に読み込む <script src> に相当） */
+  open(cfg) {
     const seed = cfg.seed >>> 0, rng = mulberry32(seed);
     const ai = this.aiSources.length ? (this._ai || (this._ai = this.makeAI(seed))) : null; if (ai) vm.runInContext('window.__hold.length=0', ai);
     const el = new Proxy({ style: {setProperty() {},removeProperty() {}}, dataset: {}, classList: { add() { }, remove() { } }, getBoundingClientRect:()=>({width:0,height:0,left:0,top:0}),innerHTML: '', textContent: '' }, { get: (t, k) => k in t ? t[k] : (typeof k === 'string' ? function () { return el; } : undefined), set: (t, k, v) => (t[k] = v, true) });
@@ -86,7 +87,13 @@ class Sim {
       create:(name,opts)=>{const id=JSON.parse(__aiHost('create',-1,JSON.stringify({name,opts})));const call=(m,...a)=>JSON.parse(__aiHost(m,id,JSON.stringify(a)));
         return {setup:v=>call('setup',v),bench:v=>call('bench',v),decide:v=>call('decide',v),pk:(v,q)=>call('pk',v,q),ask:(v,q)=>call('ask',v,q),attach:(v,q)=>call('attach',v,q),menu:(v,q)=>call('menu',v,q),order:v=>call('order',v),result:(a,ok,e)=>call('result',a,ok,e),features:v=>call('features',v),value:v=>call('value',v),candidates:(v,K)=>call('candidates',v,K),commit:a=>call('commit',a),explain:()=>call('explain'),hasValue:()=>call('hasValue')}}}` : 'undefined'};`, ctx);
     this.engine.runInContext(ctx);
+    for (const [i, src] of (cfg.extraScripts || []).entries()) vm.runInContext(src, ctx, { filename: 'extra' + i + '.js' });
     this.ctx = ctx;
+    return ctx;
+  }
+  /* 1試合。cfg: {decks:[d0,d1], opt:[{...},{...}], seed, maxTurn, log} */
+  async play(cfg) {
+    const ctx = this.open(cfg);
     const r = await ctx.__run({ decks: cfg.decks, opt: cfg.opt, maxTurn: cfg.maxTurn, log: cfg.log, rec: cfg.rec, record: cfg.record, srch: cfg.srch, simD: cfg.simD });
     return JSON.parse(JSON.stringify(r));
   }
