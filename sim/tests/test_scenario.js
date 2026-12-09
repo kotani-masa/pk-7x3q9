@@ -69,6 +69,16 @@ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('<script sr
   // 3) 同じ seed の試行は、保存した局面から再現できる（山札・サイドの並び）
   SC.restore(scn);SC.resample(scn.resample,lines[2].seed,lines[2].handMode);
   assert.equal(JSON.stringify(JSON.parse(await ev('JSON.stringify(P)'))[o].side.map(c=>c.u)),JSON.stringify(lines[2].hidden[o].side),'trial is reproducible from seed');
+  // 3b) 集計：1局面の詳細と、複数局面の一覧
+  const os=require('node:os'),cp=require('node:child_process'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scn-'));
+  fs.writeFileSync(path.join(tmp,'a.ndjson'),await SC.exportNdjson(scn.id));
+  const scn2={...scn,id:scn.id+'-b',name:'二つ目の局面'};await SC.Store.putScenario(scn2);
+  for(const t of lines.slice(2))await SC.Store.addTrial({...t,scenario:scn2.id,run:'r2',idx:t.idx});
+  fs.writeFileSync(path.join(tmp,'b.ndjson'),await SC.exportNdjson(scn2.id));
+  const run=args=>cp.spawnSync(process.execPath,[path.join(root,'sim/tools/scenario_report.js'),...args],{encoding:'utf8'});
+  const one=run([path.join(tmp,'a.ndjson')]),many=run([tmp]);
+  assert.equal(one.status,0,one.stderr);assert(one.stdout.includes('到達した状態')&&one.stdout.includes('テスト局面'));
+  assert.equal(many.status,0,many.stderr);assert(many.stdout.includes('2局面 / 6試行')&&many.stdout.includes('局面一覧')&&many.stdout.includes('手札にあったカード別の使用率'),many.stdout.slice(0,300));
   // 4) 局面ファイルの読み込み
   const imp=await SC.importScenarioText(JSON.stringify(scn));assert.equal(imp.id,scn.id);
   console.log('PASS scenario lab: fixed hand/board, seeded prize+deck resampling, auto record at turn end, ndjson export, reproducibility');
