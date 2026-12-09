@@ -81,5 +81,13 @@ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('<script sr
   assert.equal(many.status,0,many.stderr);assert(many.stdout.includes('2局面 / 6試行')&&many.stdout.includes('局面一覧')&&many.stdout.includes('手札にあったカード別の使用率'),many.stdout.slice(0,300));
   // 4) 局面ファイルの読み込み
   const imp=await SC.importScenarioText(JSON.stringify(scn));assert.equal(imp.id,scn.id);
+  // 2b) 技できぜつさせると視点(cur)が相手側に切り替わる。それでも試行は終わり、ターンは進まない
+  await SC.startRun(scn,3);{
+    const turn0=await ev('G.turn');await ev(`cur=1-${o}`);await ev('endTurn()');
+    assert.equal(await ev('G.turn'),turn0,'trial must end even when the view has flipped to the opponent');assert.equal(SC.S.last.endReason,'end-turn');
+    // 手動で完了（「完了」ボタン）／決着（G.over）
+    SC.nextTrial();await ev(`cur=${o}`);await SC.finishTrial('manual');assert.equal(SC.S.last.endReason,'manual');
+    SC.nextTrial();await ev('act(()=>{G.over=1})');await new Promise(r=>setTimeout(r,20));assert.equal(SC.S.last.endReason,'game-over','game over ends the trial');
+  }
   console.log('PASS scenario lab: fixed hand/board, seeded prize+deck resampling, auto record at turn end, ndjson export, reproducibility');
 })().catch(e=>{console.error(e);process.exit(1)});

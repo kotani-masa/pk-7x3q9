@@ -160,6 +160,7 @@
     const sm = summary(T.owner, false), key = JSON.stringify(sm), lg = logSince(T.logN); T.logN = LGS.length;
     if (key === T.lastKey && !lg.length) return;
     T.lastKey = key;
+    if (G.over && !T.overQ) { T.overQ = true; setTimeout(() => finishTrial('game-over'), 0); }   // 決着がついたら、ターン終了を待たずに終える
     T.steps.push({ ms: Date.now() - T.t0, label, log: lg, hs: Array.isArray(HS) ? HS.length : 0, ...sm });
     hud();
   }
@@ -217,7 +218,9 @@
     const origTS = root.turnSwitch;
     root.turnSwitch = async function () {
       const T = S.trial;
-      if (T && !T.done && !G.over && cur === T.owner) return finishTrial('end-turn');
+      // 手番プレイヤー（G.act）で判定する。技できぜつさせると視点(cur)が相手側に切り替わるため、cur では取りこぼす
+      const a0 = G.act === undefined ? cur : G.act;
+      if (T && !T.done && a0 === T.owner) return finishTrial(G.over ? 'game-over' : 'end-turn');
       return origTS.apply(this, arguments);
     };
     const origCP = root.matchCheckpoint;
@@ -282,8 +285,8 @@
     const h = $s('scnHud'); if (!h) return; const T = S.trial;
     if (!T) { h.style.display = 'none'; return; }
     h.style.display = 'flex';
-    h.innerHTML = `<b>開発</b><span class="scnNm">${esc(S.scn.name.slice(0, 14))}</span><span>${T.idx + 1 - (S.target - S.N)} / ${S.N}</span><span>${T.steps.length - 1}手</span><button id="scnRedo">やり直し</button><button id="scnSkip">スキップ</button><button id="scnStop">中止</button>`;
-    $s('scnRedo').onclick = redo; $s('scnSkip').onclick = skip; $s('scnStop').onclick = () => { if (confirm('記録を中止しますか？（この試行は保存されません）')) stopRun(); };
+    h.innerHTML = `<b>開発</b><span class="scnNm">${esc(S.scn.name.slice(0, 14))}</span><span>${T.idx + 1 - (S.target - S.N)} / ${S.N}</span><span>${T.steps.length - 1}手</span><button id="scnRedo">やり直し</button><button id="scnSkip">スキップ</button><button id="scnFin">完了</button><button id="scnStop">中止</button>`;
+    $s('scnRedo').onclick = redo; $s('scnSkip').onclick = skip; $s('scnFin').onclick = () => finishTrial('manual'); $s('scnStop').onclick = () => { if (confirm('記録を中止しますか？（この試行は保存されません）')) stopRun(); };
   }
   function showDone(rec) {
     const tags = S.scn.tags || [], el = $s('scnDone'), n = rec.idx + 1 - (S.target - S.N);
