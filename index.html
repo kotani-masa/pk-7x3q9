@@ -2343,8 +2343,8 @@ mon('ルナトーン',{hp:110,type:'闘',rc:1,weak:'草',
  at:[{n:'パワージェム',dt:'50',cost:[...'闘闘'],run:async x=>{hit(x,'battle',50)}}]});
 Object.assign(EVO,{'ハリテヤマ':'マクノシタ','メガルカリオex':'リオル'});
 Object.assign(FX,{
- 'ファイトゴング':async c=>{const p=me(),cs=p.deck.filter(y=>offE('闘')(y)||(isBas(y)&&(mi(y)||{}).type==='闘'));
-  const s=await pk('ファイトゴング：山札から闘タイプのたねポケモンまたは「基本闘エネルギー」を1枚選ぶ（相手に見せて手札へ）',cs,1,0);if(!s)return;
+ 'ファイトゴング':async c=>{const p=me(),ok=y=>offE('闘')(y)||(isBas(y)&&(mi(y)||{}).type==='闘');
+  const s=await pk('ファイトゴング：山札から闘タイプのたねポケモンまたは「基本闘エネルギー」を1枚選ぶ（相手に見せて手札へ）',p.deck,1,0,ok);if(!s)return;
   fin(c,()=>{s.forEach(y=>mv(y.u,'hand'));shuffle(p.deck)});log('ファイトゴング：'+(s.length?s[0].name+'を手札に加えた':'見つからなかった'))},
  'パワープロテイン':c=>{fin(c,()=>{if(G.ppT===G.turn)G.ppN=(G.ppN||1)+1;else{G.ppT=G.turn;G.ppN=1}});log('パワープロテイン：この番、自分の闘ポケモンが使うワザの、相手のバトルポケモンへのダメージ+30')},
  'ミツルの思いやり':async c=>{const p=me(),ks=OWN(p).filter(k=>/^メガ.*ex$/.test(lastOf(p.piles[k]).name));if(!ks.length)return err('自分の場に「メガシンカex」がいません');
